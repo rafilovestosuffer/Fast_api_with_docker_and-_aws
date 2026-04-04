@@ -13,6 +13,7 @@ from loguru import logger
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from core.config import get_settings
 from core.logging import setup_logging
@@ -50,6 +51,9 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# ── Prometheus metrics at /metrics ────────────────────────────────────────────
+Instrumentator().instrument(app).expose(app)
 
 
 # ── Middleware: request ID + latency logging ──────────────────────────────────
