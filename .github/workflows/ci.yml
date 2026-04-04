@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Train model (needed for some tests)
+        run: python -m model.train
+
+      - name: Run tests
+        env:
+          API_KEY: test-secret-key
+        run: pytest --tb=short -q
+
+  docker:
+    name: Build Docker image
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Train model artifact
+        run: |
+          pip install -r requirements.txt
+          python -m model.train
+
+      - name: Build Docker image
+        run: docker build -t insurance-api:${{ github.sha }} .
+
+      - name: Smoke test container
+        run: |
+          docker run -d -p 8000:8000 \
+            -e API_KEY=test-key \
+            --name api-test \
+            insurance-api:${{ github.sha }}
+          sleep 5
+          curl -f http://localhost:8000/health
+          docker stop api-test
