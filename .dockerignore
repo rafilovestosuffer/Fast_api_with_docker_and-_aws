@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+myenv/
+venv/
+.venv/
+env/
+
+# Secrets & config
+.env
+.env.*
+!.env.example
+
+# Model artifacts (generated at build time via train.py)
+model/insurance_model.pkl
+model/model_meta.json
+mlruns/
+
+# Logs
+logs/
+*.log
+
+# Git
+.git/
+.github/
+.gitignore
+
+# Docs & dev
+README.md
+CLAUDE.md
+*.md
+terraform/
+monitoring/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
