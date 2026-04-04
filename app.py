@@ -6,18 +6,23 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Depends, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from loguru import logger
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from core.config import get_settings
 from core.logging import setup_logging
+from core.security import verify_api_key
 from schema.user_input import UserInput
 from schema.prediction_response import PredictionResponse
 from model.predict import predict_output, model, MODEL_VERSION
 
 settings = get_settings()
+limiter  = Limiter(key_func=get_remote_address, default_limits=[settings.RATE_LIMIT])
 
 
 # ── Lifespan (startup / shutdown) ─────────────────────────────────────────────
@@ -42,6 +47,9 @@ app = FastAPI(
     redoc_url="/redoc",
     lifespan=lifespan,
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 # ── Middleware: request ID + latency logging ──────────────────────────────────
@@ -101,7 +109,9 @@ async def health_check():
     response_model=PredictionResponse,
     tags=["Prediction"],
     summary="Predict insurance premium category",
+    dependencies=[Depends(verify_api_key)],
 )
+@limiter.limit(settings.RATE_LIMIT)
 async def predict_premium(data: UserInput, request: Request):
     user_input = {
         "bmi":            data.bmi,
