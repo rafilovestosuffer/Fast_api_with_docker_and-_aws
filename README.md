@@ -2,124 +2,146 @@
 
 # 🏥 Insurance Premium Prediction API
 
-**A production-ready Machine Learning API for predicting insurance premium categories**
+**Production-grade Machine Learning API — FastAPI · Docker · AWS · MLOps**
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115.12-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.6.1-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
-[![AWS](https://img.shields.io/badge/AWS-Deployed-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/rafilovestosuffer/Fast_api_with_docker_and-_aws/actions/workflows/ci.yml/badge.svg)](https://github.com/rafilovestosuffer/Fast_api_with_docker_and-_aws/actions/workflows/ci.yml)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=flat&logo=docker&logoColor=white)](https://docker.com)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.6-F7931E?style=flat&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![MLflow](https://img.shields.io/badge/MLflow-Tracked-0194E2?style=flat&logo=mlflow)](https://mlflow.org)
+[![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?style=flat&logo=terraform)](https://terraform.io)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat)](LICENSE)
 
----
+> Given basic user data, this API instantly predicts whether a person falls into a **Low**, **Medium**, or **High** insurance premium category — backed by a trained ML model, protected by auth & rate limiting, fully observable via Prometheus + Grafana, and deployable to AWS with a single Terraform command.
 
-> Given basic user data, this API instantly predicts whether an individual falls into a **Low**, **Medium**, or **High** insurance premium category — powered by a trained ML model served via a blazing-fast FastAPI backend.
-
-[Features](#-features) • [Quick Start](#-quick-start) • [API Reference](#-api-reference) • [Docker](#-docker) • [Project Structure](#-project-structure) • [How It Works](#-how-it-works)
+[Quick Start](#-quick-start) • [API Reference](#-api-reference) • [How It Works](#-how-it-works) • [Docker](#-docker) • [Monitoring](#-monitoring) • [AWS Deployment](#-aws-deployment) • [Project Structure](#-project-structure)
 
 </div>
 
 ---
 
-## ✨ Features
+## ✨ What's Inside
 
-- **Instant Predictions** — Submit user data, get a premium category and confidence score in milliseconds
-- **Smart Feature Engineering** — Automatically computes BMI, lifestyle risk, age group, and city tier from raw inputs
-- **Input Validation** — Pydantic v2 models with strict field validation and helpful error messages
-- **Health Monitoring** — Dedicated `/health` endpoint exposing model version and load status
-- **Dockerized** — Fully containerized, runs anywhere with a single command
-- **AWS Ready** — Designed for cloud deployment from the ground up
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| API | FastAPI + Uvicorn | Async REST API with OpenAPI docs |
+| ML | scikit-learn RandomForest | Premium category prediction |
+| Validation | Pydantic v2 | Input validation + feature engineering |
+| Config | Pydantic Settings | Env-based configuration |
+| Logging | Loguru | Structured JSON logs with request tracing |
+| Security | API Key + slowapi | Auth + rate limiting (60 req/min) |
+| Metrics | Prometheus + Grafana | Real-time API performance dashboards |
+| ML Tracking | MLflow | Experiment tracking, model versioning |
+| Containers | Docker + Compose | Multi-stage build, non-root, healthcheck |
+| CI/CD | GitHub Actions | Auto-test + Docker build + ECR deploy |
+| IaC | Terraform | ECR, ECS Fargate, ALB, SSM, CloudWatch |
 
 ---
 
 ## 🚀 Quick Start
 
-### Option 1: Local (Python)
+### Local (Python)
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/rafilovestosuffer/Fast_api_with_docker_and-_aws.git
 cd Fast_api_with_docker_and-_aws
 
-# 2. Create and activate virtual environment
-python -m venv myenv
-source myenv/bin/activate       # Linux/Mac
-myenv\Scripts\activate          # Windows
-
-# 3. Install dependencies
+python -m venv myenv && source myenv/bin/activate   # Windows: myenv\Scripts\activate
 pip install -r requirements.txt
 
-# 4. Run the server
+# Train the model first
+python -m model.train
+
+# Copy env and run
+cp .env.example .env
 uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### Option 2: Docker
+### Docker (single container)
 
 ```bash
-# Build
 docker build -t insurance-api .
-
-# Run
-docker run -p 8000:8000 insurance-api
+docker run -p 8000:8000 -e API_KEY=my-secret insurance-api
 ```
 
-Open your browser at **http://localhost:8000/docs** for the interactive Swagger UI.
+### Full stack (API + Prometheus + Grafana)
+
+```bash
+cp .env.example .env          # set API_KEY=your-secret
+docker compose up -d
+```
+
+| Service | URL |
+|---------|-----|
+| API + Swagger | http://localhost:8000/docs |
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3000 (admin/admin) |
 
 ---
 
 ## 📡 API Reference
 
-### `GET /`
-Returns a welcome message confirming the API is live.
+### Authentication
 
-```json
-{ "message": "Insurance Premium Prediction API" }
+All `/predict` requests require an API key header:
+
+```
+X-API-Key: your-secret-key
 ```
 
+Set `API_KEY` in your `.env` file. Default for dev: `changeme-secret-key`.
+
 ---
+
+### `GET /`
+```json
+{ "message": "Insurance Premium Prediction API", "version": "1.0.0" }
+```
 
 ### `GET /health`
-Returns model status and version info.
-
 ```json
-{
-  "status": "OK",
-  "version": "1.0.0",
-  "model_loaded": true
-}
+{ "status": "ok", "version": "1.0.0", "model_loaded": true }
 ```
 
----
+### `GET /metrics`
+Prometheus metrics endpoint — scraped automatically by Prometheus.
 
 ### `POST /predict`
-**Main endpoint.** Accepts user data and returns a predicted insurance premium category.
 
-#### Request Body
+#### Request
 
-```json
-{
-  "age": 35,
-  "weight": 78.5,
-  "height": 1.75,
-  "income_lpa": 12.0,
-  "smoker": false,
-  "city": "Mumbai",
-  "occupation": "private_job"
-}
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: changeme-secret-key" \
+  -d '{
+    "age": 35,
+    "weight": 78.5,
+    "height": 1.75,
+    "income_lpa": 12.0,
+    "smoker": false,
+    "city": "Mumbai",
+    "occupation": "private_job"
+  }'
 ```
 
-| Field        | Type    | Required | Constraints                          | Description                  |
-|--------------|---------|----------|--------------------------------------|------------------------------|
-| `age`        | int     | Yes      | 1 – 119                              | Age of the user              |
-| `weight`     | float   | Yes      | > 0                                  | Weight in kilograms          |
-| `height`     | float   | Yes      | > 0, < 2.5                           | Height in meters             |
-| `income_lpa` | float   | Yes      | > 0                                  | Annual income (Lakhs Per Annum) |
-| `smoker`     | bool    | Yes      | true / false                         | Smoking status               |
-| `city`       | string  | Yes      | Any Indian city                      | Used to derive city tier     |
-| `occupation` | string  | Yes      | See allowed values below             | Type of occupation           |
+#### Input Fields
 
-**Allowed `occupation` values:**
-`retired` · `freelancer` · `student` · `government_job` · `business_owner` · `unemployed` · `private_job`
+| Field | Type | Constraints | Description |
+|-------|------|-------------|-------------|
+| `age` | int | 1–119 | Age in years |
+| `weight` | float | > 0 | Weight in kg |
+| `height` | float | > 0, < 2.5 | Height in meters |
+| `income_lpa` | float | > 0 | Annual income (Lakhs Per Annum) |
+| `smoker` | bool | — | Smoking status |
+| `city` | string | — | Indian city name |
+| `occupation` | string | See below | Type of occupation |
+
+**Occupation values:** `retired` · `freelancer` · `student` · `government_job` · `business_owner` · `unemployed` · `private_job`
+
+**Auto-computed fields** (derived from inputs, not sent by user):
+`bmi` · `lifestyle_risk` · `age_group` · `city_tier`
 
 #### Response
 
@@ -135,148 +157,195 @@ Returns model status and version info.
 }
 ```
 
-| Field                 | Type   | Description                                    |
-|-----------------------|--------|------------------------------------------------|
-| `predicted_category`  | string | Predicted class: `Low`, `Medium`, or `High`    |
-| `confidence`          | float  | Model's confidence score (0 to 1)              |
-| `class_probabilities` | object | Full probability distribution across classes   |
-
 ---
 
 ## 🧠 How It Works
 
-The API performs smart **feature engineering** automatically from raw user inputs before passing them to the ML model:
-
 ```
-Raw Input
-    │
-    ├── age          ──►  age_group      (young / adult / middle_aged / senior)
-    │
-    ├── weight + height ──►  bmi        (weight / height²)
-    │
-    ├── smoker + bmi ──►  lifestyle_risk (low / medium / high)
-    │
-    └── city         ──►  city_tier     (1 / 2 / 3)
+Raw User Input
+      │
+      ├─ age          →  age_group      (young / adult / middle_aged / senior)
+      ├─ weight+height →  bmi           (weight / height²)
+      ├─ smoker+bmi    →  lifestyle_risk (low / medium / high)
+      └─ city          →  city_tier     (1=metro / 2=secondary / 3=other)
+                │
+                ▼
+      RandomForestClassifier (200 trees, trained on 12k synthetic samples)
+                │
+                ▼
+      { Low | Medium | High } + confidence + class probabilities
 ```
 
-### City Tier Classification
+### Feature Engineering Rules
 
+**Lifestyle Risk:**
+| Condition | Risk |
+|-----------|------|
+| Smoker AND BMI > 30 | `high` |
+| Smoker OR BMI > 27 | `medium` |
+| Neither | `low` |
+
+**City Tier:**
 | Tier | Cities |
 |------|--------|
-| **Tier 1** | Mumbai, Delhi, Bangalore, Chennai, Kolkata, Hyderabad, Pune |
-| **Tier 2** | Jaipur, Chandigarh, Lucknow, Noida, Surat, Indore, and 44 more |
-| **Tier 3** | All other cities |
+| 1 | Mumbai, Delhi, Bangalore, Chennai, Kolkata, Hyderabad, Pune |
+| 2 | Jaipur, Noida, Surat, Lucknow, Indore + 46 others |
+| 3 | All other cities |
 
-### Lifestyle Risk Logic
+---
 
-| Condition               | Risk Level |
-|-------------------------|------------|
-| Smoker AND BMI > 30     | `high`     |
-| Smoker OR BMI > 27      | `medium`   |
-| Neither                 | `low`      |
+## 🐳 Docker
 
-### Age Group Mapping
+Multi-stage Dockerfile with:
+- Non-root user (`appuser`)
+- Model trained at build time
+- Container healthcheck
+- Minimal runtime image
 
-| Age Range | Group         |
-|-----------|---------------|
-| < 25      | `young`       |
-| 25 – 44   | `adult`       |
-| 45 – 59   | `middle_aged` |
-| 60+       | `senior`      |
+```bash
+docker build -t insurance-api .
+docker run -d -p 8000:8000 -e API_KEY=secret insurance-api
+docker logs -f insurance-api
+```
+
+---
+
+## 📊 Monitoring
+
+**Prometheus** scrapes `/metrics` every 15s.
+**Grafana** visualizes latency, request rate, error rate, and model confidence distribution.
+
+```bash
+docker compose up -d
+# Open http://localhost:3000 → Add Prometheus datasource → Import dashboard
+```
+
+**Key metrics exposed:**
+- `http_requests_total` — request count by method/path/status
+- `http_request_duration_seconds` — latency histogram
+- `http_requests_in_progress` — active requests
+
+---
+
+## 🔬 MLflow
+
+Training runs are tracked automatically:
+
+```bash
+python -m model.train          # trains + logs to mlruns/
+mlflow ui                      # open http://localhost:5000
+```
+
+**Logged per run:** accuracy, F1-weighted, hyperparameters, model artifact, training size.
+
+---
+
+## ☁️ AWS Deployment
+
+### Prerequisites
+- AWS CLI configured
+- Terraform >= 1.6
+- Docker
+
+### Deploy infrastructure
+
+```bash
+cd terraform
+
+# Create terraform.tfvars
+cat > terraform.tfvars <<EOF
+vpc_id      = "vpc-xxxxxxxx"
+subnet_ids  = ["subnet-aaaa", "subnet-bbbb"]
+api_key     = "your-production-api-key"
+EOF
+
+terraform init
+terraform plan
+terraform apply
+```
+
+**Resources created:** ECR repository · ECS Fargate cluster + service · Application Load Balancer · CloudWatch log group · SSM SecureString for API key · IAM execution role
+
+### Push image to ECR
+
+```bash
+aws ecr get-login-password --region us-east-1 | \
+  docker login --username AWS --password-stdin <account>.dkr.ecr.us-east-1.amazonaws.com
+
+docker build -t insurance-api .
+docker tag  insurance-api:latest <ECR_URL>:latest
+docker push insurance-api:latest <ECR_URL>:latest
+```
+
+CI/CD handles this automatically on every push to `main` via `.github/workflows/deploy.yml`.
+
+---
+
+## 🧪 Tests
+
+```bash
+pytest                    # run all tests
+pytest tests/test_schema  # schema unit tests only
+pytest tests/test_api     # API integration tests only
+pytest -v --tb=short      # verbose output
+```
+
+Test coverage includes:
+- All API endpoints (200, 401, 422, 500)
+- Request/response headers (X-Request-ID, X-Response-Time)
+- All Pydantic computed fields (bmi, age_group, lifestyle_risk, city_tier)
+- Field validation edge cases
 
 ---
 
 ## 📁 Project Structure
 
 ```
-Fast_api_with_docker_and-_aws/
+├── app.py                          # FastAPI app (async, middleware, error handlers)
+├── Dockerfile                      # Multi-stage, non-root, healthcheck
+├── docker-compose.yml              # API + Prometheus + Grafana
+├── .dockerignore
+├── requirements.txt
+├── pytest.ini
+├── .env.example                    # Config template
 │
-├── app.py                      # FastAPI application & route definitions
-├── Dockerfile                  # Docker image configuration
-├── requirements.txt            # Python dependencies
-├── CLAUDE.md                   # Claude Code project context
-├── LICENSE
+├── core/
+│   ├── config.py                   # Pydantic Settings (env-driven)
+│   ├── logging.py                  # Loguru structured logging
+│   └── security.py                 # API key auth dependency
 │
 ├── schema/
-│   ├── user_input.py           # Pydantic input model with computed fields
-│   └── prediction_response.py  # Pydantic response model
+│   ├── user_input.py               # Input model + computed fields
+│   └── prediction_response.py      # Response model
 │
 ├── config/
-│   └── city_tier.py            # Tier 1 & Tier 2 city lists
+│   └── city_tier.py                # City tier classification
 │
-└── model/
-    └── predict.py              # ML model loading & inference logic
+├── model/
+│   ├── train.py                    # Training script + MLflow logging
+│   └── predict.py                  # Model loading + inference
+│
+├── tests/
+│   ├── conftest.py
+│   ├── test_api.py
+│   └── test_schema.py
+│
+├── monitoring/
+│   └── prometheus.yml              # Prometheus scrape config
+│
+├── terraform/
+│   ├── main.tf                     # ECR, ECS, ALB, SSM, IAM, CloudWatch
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── locals.tf
+│
+└── .github/workflows/
+    ├── ci.yml                      # Test + Docker build on every push
+    └── deploy.yml                  # Push to ECR + rolling ECS deploy
 ```
-
----
-
-## 🐳 Docker
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-EXPOSE 8000
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-**Build & Run:**
-```bash
-docker build -t insurance-api .
-docker run -d -p 8000:8000 --name insurance-api insurance-api
-```
-
-**Check logs:**
-```bash
-docker logs insurance-api
-```
-
----
-
-## ☁️ AWS Deployment
-
-This project is designed for AWS deployment. Recommended setup:
-
-| Service | Usage |
-|---------|-------|
-| **ECR** | Store Docker image |
-| **EC2 / ECS** | Run the container |
-| **ALB** | Load balancer & HTTPS termination |
-| **Route 53** | Custom domain |
-
-```bash
-# Push to ECR
-aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin <account>.dkr.ecr.us-east-1.amazonaws.com
-docker tag insurance-api:latest <account>.dkr.ecr.us-east-1.amazonaws.com/insurance-api:latest
-docker push <account>.dkr.ecr.us-east-1.amazonaws.com/insurance-api:latest
-```
-
----
-
-## 🛠️ Tech Stack
-
-| Layer        | Technology          |
-|--------------|---------------------|
-| API Framework | FastAPI 0.115      |
-| Server        | Uvicorn            |
-| Validation    | Pydantic v2        |
-| ML            | scikit-learn 1.6   |
-| Data          | NumPy, Pandas      |
-| Container     | Docker (Python 3.11-slim) |
-| Cloud         | AWS                |
 
 ---
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-
-Made with ❤️ by [rafilovestosuffer](https://github.com/rafilovestosuffer)
-
-</div>
+[MIT](LICENSE) © [rafilovestosuffer](https://github.com/rafilovestosuffer)
