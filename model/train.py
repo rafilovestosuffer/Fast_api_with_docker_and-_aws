@@ -11,12 +11,15 @@ import json
 import joblib
 import numpy as np
 import pandas as pd
+import mlflow
+import mlflow.sklearn
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OrdinalEncoder
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
-from sklearn.metrics import classification_report, accuracy_score
+from sklearn.metrics import classification_report, accuracy_score, f1_score
+from core.config import get_settings
 
 RANDOM_STATE = 42
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "insurance_model.pkl")
@@ -96,6 +99,11 @@ def build_pipeline() -> Pipeline:
 
 
 def train():
+    settings = get_settings()
+
+    mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
+
     print("Generating synthetic training data...")
     df = generate_data(n=15_000)
 
@@ -108,24 +116,39 @@ def train():
 
     print(f"Train: {len(X_train)} | Test: {len(X_test)}")
 
-    pipeline = build_pipeline()
-    pipeline.fit(X_train, y_train)
+    with mlflow.start_run(run_name=f"rf-v{MODEL_VERSION}"):
+        mlflow.log_params({
+            "n_estimators":   200,
+            "max_depth":      12,
+            "random_state":   RANDOM_STATE,
+            "training_size":  len(X_train),
+            "test_size":      len(X_test),
+            "model_version":  MODEL_VERSION,
+        })
 
-    y_pred = pipeline.predict(X_test)
-    acc    = accuracy_score(y_test, y_pred)
+        pipeline = build_pipeline()
+        pipeline.fit(X_train, y_train)
 
-    print(f"\nAccuracy: {acc:.4f}")
-    print(classification_report(y_test, y_pred))
+        y_pred = pipeline.predict(X_test)
+        acc    = accuracy_score(y_test, y_pred)
+        f1     = f1_score(y_test, y_pred, average="weighted")
+
+        mlflow.log_metrics({"accuracy": round(acc, 4), "f1_weighted": round(f1, 4)})
+        mlflow.sklearn.log_model(pipeline, "model")
+
+        print(f"\nAccuracy: {acc:.4f} | F1: {f1:.4f}")
+        print(classification_report(y_test, y_pred))
 
     joblib.dump(pipeline, MODEL_PATH)
     print(f"Model saved → {MODEL_PATH}")
 
     meta = {
-        "version":       MODEL_VERSION,
-        "accuracy":      round(acc, 4),
-        "features":      ["bmi", "age_group", "lifestyle_risk", "city_tier", "income_lpa", "occupation"],
-        "target_classes": ["Low", "Medium", "High"],
-        "algorithm":     "RandomForestClassifier",
+        "version":          MODEL_VERSION,
+        "accuracy":         round(acc, 4),
+        "f1_weighted":      round(f1, 4),
+        "features":         ["bmi", "age_group", "lifestyle_risk", "city_tier", "income_lpa", "occupation"],
+        "target_classes":   ["Low", "Medium", "High"],
+        "algorithm":        "RandomForestClassifier",
         "training_samples": len(X_train),
     }
     with open(META_PATH, "w") as f:
